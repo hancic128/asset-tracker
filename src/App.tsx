@@ -205,6 +205,21 @@ export default function App() {
     }
   };
 
+  /** 自设提醒「知道了」：直接 disable 该条提醒（remind_enabled=false, remind_date=null），
+   *  同一条再也不会响，等用户下次编辑时主动设回。 */
+  const onAcknowledgeReminder = async (item: Subscription | StoredValueCard) => {
+    if (item.id == null) return;
+    try {
+      const { id, ...payload } = item;
+      const next = { ...payload, remind_enabled: false, remind_date: null };
+      if ('expires_at' in item) await data.updateCard(id, next as StoredValueCard);
+      else await data.updateSub(id, next as Subscription);
+      show('success', i18n.t('toast.acknowledged', { name: item.name }));
+    } catch (e: unknown) {
+      show('error', String((e as Error)?.message || e));
+    }
+  };
+
   if (auth.loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-2">
@@ -232,6 +247,7 @@ export default function App() {
             onEndSub={onEndSubscription}
             onExtendCard={setExtendState}
             onEndCard={onEndCard}
+            onAcknowledge={onAcknowledgeReminder}
           />
           <ReminderBanner
             reminders={reminders}
@@ -239,6 +255,7 @@ export default function App() {
             onEndSub={onEndSubscription}
             onExtendCard={setExtendState}
             onEndCard={onEndCard}
+            onAcknowledge={onAcknowledgeReminder}
           />
 
           {data.error && (

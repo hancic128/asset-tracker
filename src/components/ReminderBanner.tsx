@@ -13,6 +13,8 @@ interface Props {
   onEndSub?: (s: Subscription) => void;
   onExtendCard?: (c: StoredValueCard) => void;
   onEndCard?: (c: StoredValueCard) => void;
+  /** 自设提醒「知道了」 */
+  onAcknowledge?: (item: Subscription | StoredValueCard) => void;
 }
 
 const DISMISS_KEY = 'asset_tracker_reminder_dismissed';
@@ -20,7 +22,7 @@ const DISMISS_KEY = 'asset_tracker_reminder_dismissed';
 /** 顶部横幅。数字直接来自 collectReminders —— 与铃铛、每日 webhook 同一套口径。
  *  「去处理」就地展开提醒列表，就地续订 / 延期 / 结束 ——
  *  以前它只把 tab 切到订阅页，默认已在订阅页时是空操作，储值卡的提醒还会被跳错页。 */
-export default function ReminderBanner({ reminders, onRenewSub, onEndSub, onExtendCard, onEndCard }: Props) {
+export default function ReminderBanner({ reminders, onRenewSub, onEndSub, onExtendCard, onEndCard, onAcknowledge }: Props) {
   const { t } = useTranslation();
   const { dueSubs, expiringCards, overdueSubs, overdueCards, remindSubs, remindCards, count } = reminders;
   const due = dueSubs.length;
@@ -94,6 +96,7 @@ export default function ReminderBanner({ reminders, onRenewSub, onEndSub, onExte
             onEndSub={onEndSub}
             onExtendCard={onExtendCard}
             onEndCard={onEndCard}
+            onAcknowledge={onAcknowledge}
             onAction={() => setExpanded(false)}
           />
         </div>

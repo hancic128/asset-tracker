@@ -15,6 +15,8 @@ interface Props {
   onEndSub?: (s: Subscription) => void;
   onExtendCard?: (c: StoredValueCard) => void;
   onEndCard?: (c: StoredValueCard) => void;
+  /** 自设提醒「知道了」 */
+  onAcknowledge?: (item: Subscription | StoredValueCard) => void;
 }
 
 export default function Header({
@@ -26,6 +28,7 @@ export default function Header({
   onEndSub,
   onExtendCard,
   onEndCard,
+  onAcknowledge,
 }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -97,6 +100,7 @@ export default function Header({
                       onEndSub={onEndSub}
                       onExtendCard={onExtendCard}
                       onEndCard={onEndCard}
+                      onAcknowledge={onAcknowledge}
                       onAction={() => setOpen(false)}
                     />
                   </div>
