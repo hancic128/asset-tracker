@@ -6,6 +6,9 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
+  // 统一入口 SSO 模式：身份由 nginx 的 auth_request 判定，退出登录应刷新页面
+  // （而不是回到应用自建的登录页——那条路在 SSO 模式下已经没有意义）。
+  const [proxyAuth, setProxyAuth] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -13,10 +16,12 @@ export function useAuth() {
         const s = await api.session();
         setSignedIn(!!s.authenticated);
         setNeedsSetup(!s.initialized);
+        setProxyAuth(!!s.proxy);
       } catch {
         // 服务端不可达时保持未登录，用户可在登录页重试
         setSignedIn(!!getToken());
         setNeedsSetup(false);
+        setProxyAuth(false);
       } finally {
         setLoading(false);
       }
@@ -54,10 +59,20 @@ export function useAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (proxyAuth) {
+      // SSO 模式：登出的是统一入口的会话，刷新即可回到登录页
+      try {
+        await api.logout();
+      } catch {
+        /* 忽略：SSO 会话由 auth.hancic.site 负责清理 */
+      }
+      window.location.reload();
+      return;
+    }
     await api.logout();
     setToken(null);
     setSignedIn(false);
-  }, []);
+  }, [proxyAuth]);
 
   const changePassword = useCallback(async (oldPw: string, newPw: string): Promise<{ ok: boolean; error?: string }> => {
     if (!oldPw || !newPw) return { ok: false, error: 'empty' };

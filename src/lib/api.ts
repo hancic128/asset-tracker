@@ -106,6 +106,8 @@ export interface CardRow {
 export interface SessionInfo {
   initialized: boolean;
   authenticated: boolean;
+  /** 身份来自统一入口 SSO（nginx 受信任反代），而不是应用自建口令会话。 */
+  proxy?: boolean;
 }
 
 export interface WebhookTestResult {

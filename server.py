@@ -28,6 +28,21 @@ STATIC_DIR = os.environ.get("ASSET_STATIC", "/app/static")
 VERSION = os.environ.get("ASSET_VERSION", "dev")
 INITIAL_PASSWORD = os.environ.get("ASSET_INITIAL_PASSWORD", "")
 
+# ---------------------------------------------------------------- 受信任反代（统一入口 SSO）
+#
+# 2026-12-24 起 asset.hancic.site 由 hancic-nginx 的 auth_request 统一鉴权：
+# nginx 先向 oauth2-proxy 校验会话，通过后才把请求转给本进程，并注入
+# `X-Asset-Proxy-Secret` 头。本进程看到该头且与 ASSET_TRUSTED_PROXY_SECRET
+# 常量时间比对相等，即认为调用方是可信反代、用户已在统一入口完成认证。
+#
+# 安全边界：
+#   - 该密钥只出现在 nginx 的宿主 .env 与本应用的宿主 .env（都不进镜像）；
+#   - 宿主 8085 端口只对 bj 的 hancic-nginx 可达（安全组不放行公网），
+#     所以能伪造该头的人必须已经在本机或反代链路上；
+#   - 留空（默认）= 关闭该通道，鉴权完全回到应用自建的口令登录。
+TRUSTED_PROXY_SECRET = os.environ.get("ASSET_TRUSTED_PROXY_SECRET", "").strip()
+PROXY_AUTH_HEADER = "X-Asset-Proxy-Secret"
+
 # 容器进程启动时间。/health 把它一起返回给前端 footer 展示「部署时间」。
 # 这里取的是 server.py 加载时刻 = 容器第一次启动 = 本次镜像部署时间。
 DEPLOYED_AT = datetime.now(timezone.utc).isoformat()
@@ -183,6 +198,20 @@ def drop_session(token: str | None):
         return
     with _db_lock, connect() as conn:
         conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+
+def proxy_authed(handler) -> bool:
+    """请求是否来自受信任反代（统一入口 SSO 已放行）。
+
+    头里的密钥与 ASSET_TRUSTED_PROXY_SECRET 常量时间比对；未配置该密钥时
+    一律返回 False（fail-closed）。
+    """
+    if not TRUSTED_PROXY_SECRET:
+        return False
+    provided = (handler.headers.get(PROXY_AUTH_HEADER) or "").strip()
+    if not provided:
+        return False
+    return hmac.compare_digest(provided, TRUSTED_PROXY_SECRET)
 
 
 # ---------------------------------------------------------------- helpers
@@ -447,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
         return auth[7:].strip() if auth.lower().startswith("bearer ") else None
 
     def _authed(self):
-        if session_valid(self._token()):
+        if session_valid(self._token()) or proxy_authed(self):
             return True
         self._json(401, {"error": "unauthorized"})
         return False
@@ -490,7 +519,12 @@ class Handler(BaseHTTPRequestHandler):
 
         # public
         if rest == ["session"] and method == "GET":
-            return self._json(200, {"initialized": password_is_set(), "authenticated": session_valid(self._token())})
+            # proxy=true 表示当前身份来自统一入口 SSO（而不是应用自建口令会话），
+            # 前端据此在「退出登录」后直接刷新，而不是回到自建登录页。
+            proxied = proxy_authed(self)
+            return self._json(200, {"initialized": password_is_set(),
+                                    "authenticated": session_valid(self._token()) or proxied,
+                                    "proxy": proxied})
         if rest == ["login"] and method == "POST":
             return self._login()
         if rest == ["setup"] and method == "POST":

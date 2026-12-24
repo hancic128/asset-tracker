@@ -52,6 +52,38 @@ class PasswordTests(unittest.TestCase):
             os.rmdir(self.tmp)
 
 
+class ProxyAuthTests(unittest.TestCase):
+    """受信任反代（统一入口 SSO）直通鉴权。"""
+
+    class _FakeHandler:
+        def __init__(self, headers):
+            self.headers = headers
+
+    def _with_secret(self, secret):
+        old = server.TRUSTED_PROXY_SECRET
+        server.TRUSTED_PROXY_SECRET = secret
+        self.addCleanup(lambda: setattr(server, "TRUSTED_PROXY_SECRET", old))
+
+    def test_disabled_without_configured_secret(self):
+        self._with_secret("")
+        handler = self._FakeHandler({server.PROXY_AUTH_HEADER: "anything"})
+        self.assertFalse(server.proxy_authed(handler))
+
+    def test_missing_header_is_rejected(self):
+        self._with_secret("s3cret")
+        self.assertFalse(server.proxy_authed(self._FakeHandler({})))
+
+    def test_wrong_secret_is_rejected(self):
+        self._with_secret("s3cret")
+        handler = self._FakeHandler({server.PROXY_AUTH_HEADER: "nope"})
+        self.assertFalse(server.proxy_authed(handler))
+
+    def test_matching_secret_passes(self):
+        self._with_secret("s3cret")
+        handler = self._FakeHandler({server.PROXY_AUTH_HEADER: "s3cret"})
+        self.assertTrue(server.proxy_authed(handler))
+
+
 class CoerceTests(unittest.TestCase):
     def test_money_and_int_fields(self):
         self.assertEqual(server.coerce("amount", "12.5", server.NUMERIC_SUB), 12.5)
