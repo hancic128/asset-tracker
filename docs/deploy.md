@@ -10,6 +10,7 @@
 | `ASSET_STATIC` | `/app/static` | 前端产物目录（不要改） |
 | `ASSET_VERSION` | `dev` | 版本标识，显示在顶栏 |
 | `ASSET_INITIAL_PASSWORD` | 空 | 首次部署设置口令，已设则忽略 |
+| `ASSET_TRUSTED_PROXY_SECRET` | 空 | 受信任反代密钥；统一入口 SSO 注入同名头即视为已认证，留空则关闭该通道 |
 | `ASSET_DIGEST_HOUR` | `9` | 每日 webhook 推送时刻（0-23，Asia/Shanghai） |
 
 ## Docker 单行部署

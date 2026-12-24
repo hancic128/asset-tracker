@@ -11,6 +11,9 @@
 
 会话 token 在登录后返回，存于 localStorage，30 天过期。
 
+统一入口 SSO 模式下（`ASSET_TRUSTED_PROXY_SECRET` 已配置），`GET /api/session` 的
+`authenticated` 直接为 true，并额外返回 `proxy: true`（表示身份来自反代而非口令会话）。
+
 ## 端点
 
 ### 探活
