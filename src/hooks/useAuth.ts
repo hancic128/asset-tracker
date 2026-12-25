@@ -60,13 +60,10 @@ export function useAuth() {
 
   const signOut = useCallback(async () => {
     if (proxyAuth) {
-      // SSO 模式：登出的是统一入口的会话，刷新即可回到登录页
-      try {
-        await api.logout();
-      } catch {
-        /* 忽略：SSO 会话由 auth.hancic.site 负责清理 */
-      }
-      window.location.reload();
+      // SSO 模式：清掉本地 token 后走统一登出（/sso/logout 由 nginx 处理：
+      // 清 oauth2-proxy 的会话 cookie + 结束 Authelia 的 IdP 会话）。
+      setToken(null);
+      window.location.href = '/sso/logout';
       return;
     }
     await api.logout();
